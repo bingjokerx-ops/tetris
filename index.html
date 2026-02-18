@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>俄罗斯方块</title>
+<style>
+*{margin:0; padding:0; box-sizing:border-box;}
+body{
+background:#0d0d1f;
+color:#fff;
+font-family:'Consolas','Courier New',monospace;
+display:flex;
+flex-direction:column;
+align-items:center;
+min-height:100vh;
+padding:18px 10px 24px;
+overflow-x:hidden;
+}
+header{
+margin-bottom:16px;
+text-align:center;
+}
+h1{
+font-size:2.4rem;
+font-weight:900;
+letter-spacing:10px;
+color:#00f0f0;
+text-shadow:0 0 8px #00f0f0,0 0 20px #00f0f0,0 0 45px #00c8c8;
+}
+/*──Layout──*/
+#game-wrap{
+display:flex;
+gap:16px;
+align-items:flex-start;
+}
+/*──Board──*/
+#board-holder{
+position:relative;
+flex-shrink:0;
+}
+#board{
+display:block;
+border:2px solid #1e1e40;
+box-shadow:0 0 24px rgba(0,240,240,0.12),0 0 60px rgba(0,0,0,0.6);
+}
+/*──Overlay──*/
+#overlay{
+display:none;
+position:absolute;
+inset:0;
+background:rgba(4,4,18,0.92);
+flex-direction:column;
+align-items:center;
+justify-content:center;
+gap:10px;
+z-index:30;
+backdrop-filter:blur(2px);
+}
+#overlay.show{display:flex;}
+#ov-title{
+font-size:2rem;
+font-weight:900;
+letter-spacing:5px;
+}
+#ov-title.gameover{color:#f03030; text-shadow:0 0 20px #f03030;}
+#ov-title.paused{color:#f0a000; text-shadow:0 0 20px #f0a000;}
+#ov-hint{font-size:0.75rem; color:#555; letter-spacing:2px;}
+#ov-score{font-size:1.1rem; color:#00f0f0; font-weight:bold; min-height:1.4em;}
+#ov-btn{
+margin-top:6px;
+padding:10px 30px;
+background:transparent;
+border:2px solid #00f0f0;
+color:#00f0f0;
+font-size:0.85rem;
+font-family:inherit;
+border-radius:4px;
+cursor:pointer;
+letter-spacing:3px;
+text-transform:uppercase;
+transition:background 0.15s,color 0.15s,box-shadow 0.15s;
+}
+#ov-btn:hover{
+background:#00f0f0;
+color:#000;
+box-shadow:0 0 16px #00f0f0;
+}
+/*──Side panel──*/
+#side{
+display:flex;
+flex-direction:column;
+gap:10px;
+width:138px;
+}
+.sbox{
+background:#10102a;
+border:1px solid #1e1e40;
+border-radius:6px;
+padding:9px 12px;
+}
+.slabel{
+font-size:0.58rem;
+color:#444;
+letter-spacing:2px;
+text-transform:uppercase;
+margin-bottom:3px;
+}
+.sval{
+font-size:1.55rem;
+font-weight:bold;
+line-height:1;
+}
+.sval.cyan{color:#00f0f0; text-shadow:0 0 8px rgba(0,240,240,0.5);}
+.sval.gold{color:#f0a000; text-shadow:0 0 8px rgba(240,160,0,0.5);}
+.sval.purple{color:#b040f0; text-shadow:0 0 8px rgba(176,64,240,0.5);}
+.sval.green{color:#00f060; text-shadow:0 0 8px rgba(0,240,96,0.5);}
+#next-cv{display:block; margin:5px auto 0;}
+#hints{
+font-size:0.58rem;
+color:#383858;
+line-height:2;
+}
+#hints .k{color:#555; font-weight:bold;}
+/*──Mobile controls──*/
+#mobile{
+display:none;
+flex-direction:column;
+align-items:center;
+gap:8px;
+margin-top:14px;
+user-select:none;
+-webkit-user-select:none;
+}
+.mrow{display:flex; gap:8px;}
+.mbtn{
+width:62px;
+height:54px;
+background:#10102a;
+border:1.5px solid #1e1e40;
+border-radius:8px;
+color:#888;
+font-size:1.3rem;
+display:flex;
+align-items:center;
+justify-content:center;
+cursor:pointer;
+touch-action:manipulation;
+transition:background 0.08s,border-color 0.08s,color 0.08s;
+}
+.mbtn.act{background:#1a1a3a; border-color:#00f0f0; color:#00f0f0;}
+.mbtn.rot{border-color:#b040f0; color:#b040f0;}
+.mbtn.wide{width:132px; font-size:0.72rem; letter-spacing:1px;}
+/*──Responsive──*/
+@media(max-width:580px){
+h1{font-size:1.6rem; letter-spacing:6px;}
+header{margin-bottom:10px;}
+#game-wrap{
+flex-direction:column;
+align-items:center;
+gap:10px;
+}
+#side{
+flex-direction:row;
+flex-wrap:wrap;
+width:300px;
+justify-content:center;
+gap:8px;
+}
+.sbox{flex:1; min-width:66px; padding:7px 9px;}
+.sval{font-size:1.2rem;}
+#next-box{flex:none; order:-1;}
+#hints{display:none;}
+#mobile{display:flex;}
+}
+@media(max-width:360px){
+h1{font-size:1.2rem;}
+#side{width:100%;}
+}
+</style>
+</head>
+<body>
+
+<header><h1>TETRIS</h1></header>
+
+<div id="game-wrap">
+<div id="board-holder">
+<canvas id="board"></canvas>
+
+<div id="overlay">
+<div id="ov-title" class="paused">PAUSED</div>
+<div id="ov-hint"></div>
+<div id="ov-score"></div>
+<button id="ov-btn">继续游戏</button>
+</div>
+</div>
+
+<div id="side">
+<div class="sbox">
+<div class="slabel">Score</div>
+<div class="sval cyan" id="d-score">0</div>
+</div>
+<div class="sbox">
+<div class="slabel">Best</div>
+<div class="sval gold" id="d-best">0</div>
+</div>
+<div class="sbox">
+<div class="slabel">Level</div>
+<div class="sval purple" id="d-level">1</div>
+</div>
+<div class="sbox">
+<div class="slabel">Lines</div>
+<div class="sval green" id="d-lines">0</div>
+</div>
+
+<div class="sbox" id="next-box">
+<div class="slabel">Next</div>
+<canvas id="next-cv" width="114" height="78"></canvas>
+</div>
+
+<div class="sbox" id="hints">
+<div><span class="k">←→</span>移动</div>
+<div><span class="k">↑W</span>旋转</div>
+<div><span class="k">↓S</span>软降</div>
+<div><span class="k">Space</span>硬降</div>
+<div><span class="k">P</span>暂停</div>
+<div><span class="k">R</span>重开</div>
+</div>
+</div>
+</div>
+
+<div id="mobile">
+<div class="mrow">
+<div class="mbtn rot" id="m-rot">↻</div>
+</div>
+<div class="mrow">
+<div class="mbtn" id="m-left">◀</div>
+<div class="mbtn" id="m-down">▼</div>
+<div class="mbtn" id="m-right">▶</div>
+</div>
+<div class="mrow">
+<div class="mbtn wide" id="m-drop">▼▼硬降</div>
+<div class="mbtn" id="m-pause">⏸</div>
+</div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+//──Constants────────────────────────────────────────────────
+const COLS=10, ROWS=20, CELL=30;
+
+const COLORS={
+I:'#00F0F0', O:'#F0F000', T:'#A020F0',
+S:'#20D020', Z:'#F03030', J:'#3060F0', L:'#F09000'
+};
+
+const SHAPES={
+I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+O:[[1,1],[1,1]],
+T:[[0,1,0],[1,1,1],[0,0,0]],
+S:[[0,1,1],[1,1,0],[0,0,0]],
+Z:[[1,1,0],[0,1,1],[0,0,0]],
+J:[[1,0,0],[1,1,1],[0,0,0]],
+L:[[0,0,1],[1,1,1],[0,0,0]]
+};
+
+//Score for 1,2,3,4 lines cleared × level
+const LINE_SCORE=[0,100,300,500,800];
+//Drop interval (ms) per level index (0-based, level 1 = index 0)
+const SPEEDS=[820,720,620,520,430,340,250,170,100,80,65,50,40];
+
+//DAS settings (ms)
+const DAS_DELAY=170, DAS_REPEAT=50;
+
+//──Canvas setup─────────────────────────────────────────────────────
+const cv=document.getElementById('board');
+const ctx=cv.getContext('2d');
+cv.width=COLS*CELL;
+cv.height=ROWS*CELL;
+
+const ncv=document.getElementById('next-cv');
+const nctx=ncv.getContext('2d');
+
+//──Persist best score───────────────────────────────────────────────
+let best=parseInt(localStorage.getItem('et_best')||'0');
+document.getElementById('d-best').textContent=best;
+
+//──Game state───────────────────────────────────────────────────────
+let board, cur, nxt;
+let score, level, lines;
+let paused, over, running;
+let rafId, lastTs, acc;
+
+//──Helpers──────────────────────────────────────────────────────────
+const mkBoard=()=>Array.from({length:ROWS}, ()=>new Array(COLS).fill(0));
+
+function mkPiece(){
+const keys=Object.keys(SHAPES);
+const type=keys[Math.random()*keys.length|0];
+return{
+color:COLORS[type],
+s:SHAPES[type].map(r=>[...r]),
+x:(COLS/2|0)-Math.ceil(SHAPES[type][0].length/2),
+y:0
+};
+}
+
+function rot90(s){
+const R=s.length, C=s[0].length;
+const out=Array.from({length:C}, ()=>new Array(R).fill(0));
+for(let r=0; r<R; r++)
+for(let c=0; c<C; c++)
+out[c][R-1-r]=s[r][c];
+return out;
+}
+
+//Returns true if piece+offset collides with walls or board
+function hits(piece, dx, dy, sh){
+const s=sh||piece.s;
+const px=piece.x+dx, py=piece.y+dy;
+for(let r=0; r<s.length; r++){
+for(let c=0; c<s[r].length; c++){
+if(!s[r][c])continue;
+const nx=px+c, ny=py+r;
+if(nx<0||nx>=COLS||ny>=ROWS)return true;
+if(ny>=0&&board[ny][nx])return true;
+}
+}
+return false;
+}
+
+//──Drawing──────────────────────────────────────────────────────────
+function drawCell(c2d, gx, gy, color, alpha){
+const px=gx*CELL, py=gy*CELL;
+c2d.globalAlpha=alpha??1;
+
+c2d.fillStyle=color;
+c2d.fillRect(px+1, py+1, CELL-2, CELL-2);
+
+//top-left highlight
+c2d.fillStyle='rgba(255,255,255,0.22)';
+c2d.fillRect(px+1, py+1, CELL-2, 3);
+c2d.fillRect(px+1, py+1, 3, CELL-2);
+
+//bottom-right shadow
+c2d.fillStyle='rgba(0,0,0,0.32)';
+c2d.fillRect(px+1, py+CELL-4, CELL-2, 3);
+c2d.fillRect(px+CELL-4, py+1, 3, CELL-2);
+
+c2d.globalAlpha=1;
+}
+
+function render(){
+//Background
+ctx.fillStyle='#06061a';
+ctx.fillRect(0,0,cv.width,cv.height);
+
+//Grid
+ctx.strokeStyle='#0e0e28';
+ctx.lineWidth=0.5;
+for(let r=0; r<=ROWS; r++){
+ctx.beginPath(); ctx.moveTo(0, r*CELL); ctx.lineTo(cv.width, r*CELL); ctx.stroke();
+}
+for(let c=0; c<=COLS; c++){
+ctx.beginPath(); ctx.moveTo(c*CELL, 0); ctx.lineTo(c*CELL, cv.height); ctx.stroke();
+}
+
+//Placed blocks
+for(let r=0; r<ROWS; r++)
+for(let c=0; c<COLS; c++)
+if(board[r][c])drawCell(ctx,c,r,board[r][c]);
+
+if(cur){
+//Ghost
+if(!paused&&!over){
+let dy=0;
+while(!hits(cur, 0, dy+1))dy++;
+if(dy>0){
+for(let r=0; r<cur.s.length; r++)
+for(let c=0; c<cur.s[r].length; c++)
+if(cur.s[r][c])
+drawCell(ctx,cur.x+c,cur.y+dy+r,cur.color,0.17);
+}
+
+//Active piece
+for(let r=0; r<cur.s.length; r++)
+for(let c=0; c<cur.s[r].length; c++)
+if(cur.s[r][c])
+drawCell(ctx,cur.x+c,cur.y+r,cur.color);
+}
+
+//Next piece preview
+nctx.fillStyle='#10102a';
+nctx.fillRect(0,0,ncv.width,ncv.height);
+if(nxt){
+const cs=22;
+const sh=nxt.s;
+const ox=(ncv.width-sh[0].length*cs)/2|0;
+const oy=(ncv.height-sh.length*cs)/2|0;
+for(let r=0; r<sh.length; r++){
+for(let c=0; c<sh[r].length; c++){
+if(!sh[r][c])continue;
+const px=ox+c*cs, py=oy+r*cs;
+nctx.fillStyle=nxt.color;
+nctx.fillRect(px+1, py+1, cs-2, cs-2);
+nctx.fillStyle='rgba(255,255,255,0.22)';
+nctx.fillRect(px+1, py+1, cs-2, 3);
+nctx.fillRect(px+1, py+1, 3, cs-2);
+nctx.fillStyle='rgba(0,0,0,0.3)';
+nctx.fillRect(px+1, py+cs-4, cs-2, 3);
+nctx.fillRect(px+cs-4, py+1, 3, cs-2);
+}
+}
+}
+
+//──Game logic───────────────────────────────────────────────────────
+function sweep(){
+let cleared=0, r=ROWS-1;
+while(r>=0){
+if(board[r].every(v=>v)){
+board.splice(r,1);
+board.unshift(new Array(COLS).fill(0));
+cleared++;
+}else{
+r--;
+}
+if(!cleared)return;
+score+=LINE_SCORE[cleared]*level;
+lines+=cleared;
+level=(lines/10|0)+1;
+refreshUI();
+}
+
+function lock(){
+let topped=false;
+for(let r=0; r<cur.s.length; r++){
+for(let c=0; c<cur.s[r].length; c++){
+if(!cur.s[r][c])continue;
+const by=cur.y+r;
+if(by<0){topped=true; continue;}
+board[by][cur.x+c]=cur.color;
+}
+}
+if(topped){gameOver(); return;}
+sweep();
+spawn();
+}
+
+function spawn(){
+cur=nxt;
+nxt=mkPiece();
+if(hits(cur,0,0)){gameOver();}
+}
+
+function gameOver(){
+over=true;
+running=false;
+if(score>best){
+best=score;
+localStorage.setItem('et_best',best);
+document.getElementById('d-best').textContent=best;
+}
+showOverlay(true);
+}
+
+function refreshUI(){
+document.getElementById('d-score').textContent=score;
+document.getElementById('d-level').textContent=level;
+document.getElementById('d-lines').textContent=lines;
+if(score>best){
+best=score;
+localStorage.setItem('et_best',best);
+document.getElementById('d-best').textContent=best;
+}
+}
+
+//──Overlay──────────────────────────────────────────────────────────
+function showOverlay(isOver){
+const ov=document.getElementById('overlay');
+const title=document.getElementById('ov-title');
+const hint=document.getElementById('ov-hint');
+const sc=document.getElementById('ov-score');
+const btn=document.getElementById('ov-btn');
+
+if(isOver){
+title.textContent='GAME OVER';
+title.className='gameover';
+hint.textContent='按R重新开始';
+sc.textContent='得分：'+score;
+btn.textContent='重新开始';
+}else{
+title.textContent='PAUSED';
+title.className='paused';
+hint.textContent='按P继续';
+sc.textContent='';
+btn.textContent='继续游戏';
+}
+ov.classList.add('show');
+}
+
+function hideOverlay(){
+document.getElementById('overlay').classList.remove('show');
+}
+
+//──Game loop────────────────────────────────────────────────────────
+function loop(ts){
+if(!running){render(); return;}
+rafId=requestAnimationFrame(loop);
+
+const dt=Math.min(ts-lastTs,500);
+lastTs=ts;
+
+if(!paused&&!over){
+acc+=dt;
+const spd=SPEEDS[Math.min(level-1, SPEEDS.length-1)];
+while(acc>=spd){
+acc-=spd;
+if(!hits(cur,0,1)){
+cur.y++;
+}else{
+lock();
+if(!running)break;
+acc=0;
+}
+}else{
+acc=0;
+}
+
+render();
+}
+
+function startLoop(){
+if(rafId)cancelAnimationFrame(rafId);
+lastTs=performance.now();
+acc=0;
+running=true;
+rafId=requestAnimationFrame(loop);
+}
+
+function init(){
+board=mkBoard();
+score=0; level=1; lines=0;
+paused=false; over=false;
+nxt=mkPiece();
+cur=mkPiece();
+hideOverlay();
+refreshUI();
+startLoop();
+}
+
+//──Actions──────────────────────────────────────────────────────────
+function move(dx, dy){
+if(paused||over||!cur)return false;
+if(hits(cur, dx, dy))return false;
+cur.x+=dx;
+cur.y+=dy;
+if(dy>0){score++; refreshUI(); acc=0;}
+return true;
+}
+
+function tryRotate(){
+if(paused||over||!cur)return;
+const rot=rot90(cur.s);
+for(const kick of[0,1,-1,2,-2]){
+if(!hits(cur, kick, 0, rot)){
+cur.s=rot;
+cur.x+=kick;
+return;
+}
+}
+}
+
+function hardDrop(){
+if(paused||over||!cur)return;
+let dy=0;
+while(!hits(cur, 0, dy+1))dy++;
+score+=dy*2;
+cur.y+=dy;
+lock();
+refreshUI();
+}
+
+function togglePause(){
+if(over)return;
+paused=!paused;
+if(paused){
+showOverlay(false);
+}else{
+hideOverlay();
+lastTs=performance.now();
+acc=0;
+}
+}
+
+//──Keyboard + DAS───────────────────────────────────────────────────
+const dasT={}, dasI={};
+
+function startDAS(key, fn){
+fn();
+clearTimeout(dasT[key]);
+clearInterval(dasI[key]);
+dasT[key]=setTimeout(()=>{
+dasI[key]=setInterval(fn, DAS_REPEAT);
+}, DAS_DELAY);
+}
+
+function stopDAS(key){
+clearTimeout(dasT[key]);
+clearInterval(dasI[key]);
+}
+
+document.addEventListener('keydown', e=>{
+if(e.repeat)return;
+switch(e.key){
+case 'ArrowLeft':
+case 'a':
+case 'A':
+e.preventDefault(); startDAS('l', ()=>move(-1,0)); break;
+case 'ArrowRight':
+case 'd':
+case 'D':
+e.preventDefault(); startDAS('r', ()=>move(1,0)); break;
+case 'ArrowDown':
+case 's':
+case 'S':
+e.preventDefault(); startDAS('d', ()=>move(0,1)); break;
+case 'ArrowUp':
+case 'w':
+case 'W':
+e.preventDefault(); tryRotate(); break;
+case '\'':
+e.preventDefault(); hardDrop(); break;
+case 'p':
+case 'P':
+togglePause(); break;
+case 'r':
+case 'R':
+init(); break;
+}
+});
+
+document.addEventListener('keyup', e=>{
+switch(e.key){
+case 'ArrowLeft':
+case 'a':
+case 'A':
+stopDAS('l'); break;
+case 'ArrowRight':
+case 'd':
+case 'D':
+stopDAS('r'); break;
+case 'ArrowDown':
+case 's':
+case 'S':
+stopDAS('d'); break;
+}
+});
+
+document.getElementById('ov-btn').addEventListener('click', ()=>{
+if(over)init(); else togglePause();
+});
+
+//──Mobile controls──────────────────────────────────────────────────
+function mBtn(id, fn, useDAS){
+const el=document.getElementById(id);
+if(!el)return;
+
+if(useDAS){
+let t, iv;
+const start=()=>{el.classList.add('act'); fn(); t=setTimeout(()=>{iv=setInterval(fn, DAS_REPEAT);}, DAS_DELAY);};
+const end=()=>{el.classList.remove('act'); clearTimeout(t); clearInterval(iv);};
+el.addEventListener('touchstart', e=>{e.preventDefault(); start();}, {passive:false});
+el.addEventListener('touchend', end);
+el.addEventListener('touchcancel', end);
+el.addEventListener('mousedown', e=>{e.preventDefault(); start();});
+el.addEventListener('mouseup', end);
+el.addEventListener('mouseleave', end);
+}else{
+el.addEventListener('touchstart', e=>{e.preventDefault(); el.classList.add('act'); fn();}, {passive:false});
+el.addEventListener('touchend', ()=>el.classList.remove('act'));
+el.addEventListener('mousedown', e=>{e.preventDefault(); fn();});
+}
+}
+
+mBtn('m-rot', ()=>tryRotate(), false);
+mBtn('m-left', ()=>move(-1,0), true);
+mBtn('m-right', ()=>move(1,0), true);
+mBtn('m-down', ()=>move(0,1), true);
+mBtn('m-drop', ()=>hardDrop(), false);
+mBtn('m-pause', ()=>togglePause(), false);
+
+//Show mobile controls on touch devices
+if('ontouchstart'in window||navigator.maxTouchPoints>0){
+document.getElementById('mobile').style.display='flex';
+}
+
+//──Start────────────────────────────────────────────────────────────
+init();
+
+})();
+</script>
+</body>
+</html>
